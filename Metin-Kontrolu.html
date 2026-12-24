@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Metin kontrolü · Türkçe Metin Doğallaştırıcı</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#143437;font:16px/1.55 system-ui}main{width:min(100% - 36px,1020px);margin:5vh auto}header{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;font-weight:700;color:#12685b;letter-spacing:.06em}h1{font-size:clamp(1.9rem,5vw,3rem);letter-spacing:-.045em;margin:28px 0 4px;line-height:1.13}p{margin:8px 0 24px;color:#405962}section{display:grid;grid-template-columns:1fr 1fr;gap:20px}label{display:block;font-weight:650}textarea{width:100%;font:16px/1.55 system-ui;resize:vertical;display:block;margin:7px 0 17px;padding:15px;background:white;color:#163433;border:1px solid #b8ceca;border-radius:9px}button{border:none;border-radius:8px;padding:12px 18px;background:#086458;color:white;font:600 15px system-ui;cursor:pointer;margin:0 6px 8px 0}button+button{background:#dcece7;color:#143437}button:hover{filter:brightness(.93)}small{font-weight:400}table{background:white;border-collapse:collapse;width:100%;text-align:left}td,th{padding:10px;border-bottom:1px solid #c8d7d3;overflow-wrap:anywhere}td:nth-child(2){color:#923e1a;white-space:pre-wrap;font-family:monospace}h2{font-size:1.2rem}footer{border-top:1px solid #bed3cf;margin-top:26px;padding-top:14px;color:#486163;font-size:.87rem}@media(max-width:650px){section{display:block}td,th{padding:6px;font-size:.83rem}header{font-size:.65rem}}
+</style>
+<main><header><span>TÜRKÇE METİN DOĞALLAŞTIRICI</span><span>ÇEVRİMDIŞI · 1.1</span></header>
+<h1>Düzenlerken ne değişti?</h1><p>İki metindeki sayıları, birimleri, atıfları ve seçtiğiniz terimleri karşılaştırın. Metinler bu sayfadan dışarı gönderilmez.</p>
+<section><label>Özgün metin<textarea id="a" rows="7" spellcheck="false" placeholder="İlk metni buraya yapıştırın."></textarea></label>
+<label>Düzenlenmiş metin<textarea id="b" rows="7" spellcheck="false" placeholder="Yeni sürümü buraya yapıştırın."></textarea></label></section>
+<label>Korunacak terimler <small>· isteğe bağlı, her satıra bir ifade</small><textarea id="terms" rows="2" placeholder="VGS − VTH&#10;LTspice"></textarea></label>
+<button id="run">Karşılaştır</button><button id="demo">Örneği dene</button><button id="clear">Temizle</button>
+<div id="report" aria-live="polite"></div>
+<footer>Tablo, ifadelerin her metinde kaç kez geçtiğini gösterir. Farklar inceleme önerisidir. Eşit sayıda geçen ifadelerin yeri değişmiş olabilir. Araç anlam eşdeğerliğini veya kaynakların doğruluğunu kanıtlamaz.</footer></main>
+<script>
+function compare(a,b,terms=''){
+ const rules=[
+ ['Atıf',/\[\d+(?:\s*[,;–-]\s*\d+)*\]|\([^()\n]*\b(?:19|20)\d{2}[a-z]?[^()\n]*\)|\\cite\w*\{[^}]+\}/gu],
+ ['Bağlantı veya DOI',/(?:https?:\/\/|10\.\d{4,9}\/)[^\s<>]+/gu],
+ ['Sayı ve birim',/[+−-]?(?:%\s*)?\d+(?:[.,]\d+)*(?:[eE][+−-]?\d+)?(?:[ \t]*(?:%|°C|[fpnµμumkMGT]?(?:Wh|Wp|Hz|VA|var|Pa|W|V|A|F|H|Ω|s|m[²³]?|g|L|J|B)|kg|kcal|dB|mol|rpm|min|bar)(?![\p{L}\d]))?/gu],
+ ['Kesinlik ve kapsam',/(?<!\p{L})(?:yalnızca|sadece|bazı|tüm|her|değil\w*|yok|hiç|en az|en fazla|yaklaşık|\p{L}*(?:abilir|ebilir|mayabilir|meyebilir|madı|medi|mamıştır|memiştir))(?!\p{L})/giu],
+ ['Kod',/\x60[^\x60\n]+\x60/gu]];
+ const rows=[];
+ function check(label,get){
+   function counts(s){let m=new Map();for(let t of get(s))m.set(t,(m.get(t)||0)+1);return m}
+   let x=counts(a),y=counts(b);
+   for(let t of new Set([...x.keys(),...y.keys()]))if(x.get(t)!==y.get(t))rows.push([label,t,x.get(t)||0,y.get(t)||0])
+ }
+ for(let [label,re] of rules)check(label,s=>s.match(re)||[]);
+ for(let t of new Set(terms.split('\n').map(x=>x.trim()).filter(Boolean)))check('Özel terim',s=>Array(s.split(t).length-1).fill(t));
+ return rows
+}
+const el=id=>document.getElementById(id),report=el('report');
+function show(){
+ report.replaceChildren();
+ let a=el('a').value,b=el('b').value;
+ if(!a.trim()||!b.trim()){report.textContent='Her iki metni de girin.';return}
+ let rows=compare(a,b,el('terms').value);
+ let title=document.createElement('h2');title.textContent=rows.length?rows.length+' ifadeyi gözden geçirin':'Taranan ifadelerin sayılarında fark bulunmadı.';report.append(title);
+ if(!rows.length)return;
+ let table=document.createElement('table');
+ for(let [i,row] of [['Tür','İfade','Önce','Sonra'],...rows].entries()){
+ let tr=table.insertRow();for(let val of row){let cell=document.createElement(i?'td':'th');cell.textContent=val;tr.append(cell)}}
+ report.append(table)
+}
+const fields=['a','b','terms'].map(el);
+fields.forEach(f=>f.oninput=()=>report.replaceChildren());
+el('run').onclick=show;
+el('demo').onclick=()=>{
+ if(fields.some(f=>f.value)&&!confirm('Mevcut metinler örnekle değiştirilsin mi?'))return;
+ el('a').value='LTspice simülasyonunda bazı koşullarda güç 5 mW azalabilir [2].';
+ el('b').value='Simülasyonda güç 5 MW azaldı.';
+ el('terms').value='LTspice';show()
+};
+el('clear').onclick=()=>{fields.forEach(f=>f.value='');report.replaceChildren();fields[0].focus()}
+</script></html>
